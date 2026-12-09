@@ -5,7 +5,7 @@ app = Flask(__name__)
 
 conexao = sqlite3.connect(":memory:", check_same_thread=False)
 cursor = conexao.cursor()
-cursor.execute("CREATE TABLE leads (nome TEXT, telefone TEXT, problema TEXT, status TEXT)")
+cursor.execute("CREATE TABLE leads (nome TEXT, telefone TEXT UNIQUE, problema TEXT, status TEXT)")
 
 def classificar_lead(lead):
     problema = lead["Problema"].strip().lower()
@@ -20,14 +20,18 @@ def classificar_lead(lead):
 
 @app.route("/lead", methods=["POST"])
 def receber_lead():
-    lead = request.get_json()
-    status = classificar_lead(lead)
-    cursor.execute(
-        "INSERT INTO leads VALUES (?, ?, ?, ?)",
-        (lead["Nome"], lead["Telefone"], lead["Problema"], status)
-    )
-    conexao.commit()
-    return jsonify({"status": status})
+    lead = request.get_json(silent=True)
+    try:
+        status = classificar_lead(lead)
+    except (KeyError, TypeError):
+        return jsonify({"erro": "Dados incompletos"}), 400
+    try:
+        cursor.execute("INSERT INTO leads VALUES (?, ?, ?, ?)",
+                       (lead["Nome"], lead["Telefone"], lead["Problema"], status))
+        conexao.commit()
+    except sqlite3.IntegrityError:
+        return jsonify({"erro": "Lead duplicado"}), 409
+    return jsonify({"status": status}), 201
 
 @app.route("/relatorio", methods=["GET"])
 def relatorio():
@@ -35,8 +39,14 @@ def relatorio():
     return jsonify(dict(cursor.fetchall()))
 
 cliente = app.test_client()
-cliente.post("/lead", json={"Nome": "Maria", "Telefone": "(555) 123-4567", "Problema": "Meu ar parou de gelar"})
-cliente.post("/lead", json={"Nome": "Ana", "Telefone": "(555) 000-1111", "Problema": "Vazamento"})
-cliente.post("/lead", json={"Nome": "Carlos", "Telefone": "12345", "Problema": "Orçamento de instalação"})
+leads_teste = [
+    {"Nome": "Maria", "Telefone": "(555) 123-4567", "Problema": "Meu ar parou de gelar"},
+    {"Nome": "Maria", "Telefone": "(555) 123-4567", "Problema": "Vazamento"},
+    {"Nome": "Carlos"},
+    {"Nome": "Ana", "Telefone": "(555) 000-1111", "Problema": "Vazamento"},
+]
+for lead in leads_teste:
+    r = cliente.post("/lead", json=lead)
+    print(r.status_code, r.get_json())
 
 print(cliente.get("/relatorio").get_json())
