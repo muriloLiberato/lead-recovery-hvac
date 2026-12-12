@@ -18,7 +18,7 @@ Learning project. Uses fictional data only.
 
 1. The system receives, validates and classifies leads. Duplicate and incomplete requests are blocked, and a report is generated.
 
-![Demo output](demo-output.png)
+![Demo output](demo-alert.png.jpeg)
 
 2. Urgent leads trigger an email alert to the team right away.
 
