@@ -22,4 +22,4 @@ Learning project. Uses fictional data only.
 
 2. Urgent leads trigger an email alert to the team right away.
 
-![Email alert](demo-alert.png)
+![Email alert](demo-alert.png.jpeg)
