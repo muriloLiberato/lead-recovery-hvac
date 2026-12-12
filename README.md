@@ -13,3 +13,13 @@ Python, Flask, SQLite.
 
 ## Status
 Learning project. Uses fictional data only.
+
+## Demo (fictional data)
+
+1. The system receives, validates and classifies leads. Duplicate and incomplete requests are blocked, and a report is generated.
+
+![Demo output](demo-output.png)
+
+2. Urgent leads trigger an email alert to the team right away.
+
+![Email alert](demo-alert.png)
