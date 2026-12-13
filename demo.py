@@ -3,74 +3,77 @@ import smtplib
 from email.message import EmailMessage
 from google.colab import userdata
 
-conexao = sqlite3.connect(":memory:")
-cursor = conexao.cursor()
-cursor.execute("CREATE TABLE leads (nome TEXT, telefone TEXT UNIQUE, problema TEXT, status TEXT)")
+conn = sqlite3.connect(":memory:")
+cur = conn.cursor()
+cur.execute("CREATE TABLE leads (name TEXT, phone TEXT UNIQUE, issue TEXT, status TEXT)")
+
+URGENT_WORDS = ["not cooling", "stopped cooling", "no cold air", "no heat", "not heating",
+                "burning smell", "smoke", "sparking", "leaking", "breaker"]
 
 
-def classificar_lead(lead):
-    problema = lead["Problema"].strip().lower()
-    if lead["Nome"].strip() == "":
-        return "Rejeitado - falta o nome"
-    elif len(lead["Telefone"].strip()) < 10:
-        return "Rejeitado - telefone inválido"
-    elif "gela" in problema or "esquent" in problema:
-        return "Urgente"
-    else:
-        return "Normal"
+def classify_lead(lead):
+    issue = lead["Issue"].strip().lower()
+    if lead["Name"].strip() == "":
+        return "Rejected - missing name"
+    if len(lead["Phone"].strip()) < 10:
+        return "Rejected - invalid phone"
+    for word in URGENT_WORDS:
+        if word in issue:
+            return "Urgent"
+    return "Normal"
 
 
-def enviar_alerta(lead, status):
-    usuario = userdata.get("EMAIL_REMETENTE")
-    senha = userdata.get("EMAIL_SENHA_APP")
+def send_alert(lead, status):
+    user = userdata.get("EMAIL_REMETENTE")
+    password = userdata.get("EMAIL_SENHA_APP")
     msg = EmailMessage()
-    msg["Subject"] = "ALERTA " + status + ": novo lead"
-    msg["From"] = usuario
-    msg["To"] = usuario
+    msg["Subject"] = "URGENT lead: new service request"
+    msg["From"] = user
+    msg["To"] = user
     msg.set_content(
-        "Nome: " + lead["Nome"] + "\n"
-        "Telefone: " + lead["Telefone"] + "\n"
-        "Problema: " + lead["Problema"] + "\n"
+        "Name: " + lead["Name"] + "\n"
+        "Phone: " + lead["Phone"] + "\n"
+        "Issue: " + lead["Issue"] + "\n"
         "Status: " + status
     )
     try:
-        with smtplib.SMTP_SSL("smtp.gmail.com", 465) as servidor:
-            servidor.login(usuario, senha)
-            servidor.send_message(msg)
+        with smtplib.SMTP_SSL("smtp.gmail.com", 465) as server:
+            server.login(user, password)
+            server.send_message(msg)
         return True
     except Exception:
         return False
 
 
-def processar_lead(lead):
+def process_lead(lead):
     try:
-        status = classificar_lead(lead)
+        status = classify_lead(lead)
     except (KeyError, TypeError):
-        return "Dados incompletos"
+        return "Incomplete data"
     try:
-        cursor.execute("INSERT INTO leads VALUES (?, ?, ?, ?)",
-                       (lead["Nome"], lead["Telefone"], lead["Problema"], status))
-        conexao.commit()
+        cur.execute("INSERT INTO leads VALUES (?, ?, ?, ?)",
+                    (lead["Name"], lead["Phone"], lead["Issue"], status))
+        conn.commit()
     except sqlite3.IntegrityError:
-        return "Lead duplicado"
-    if status == "Urgente":
-        if enviar_alerta(lead, status):
-            return status + " (alerta enviado)"
-        return status + " (alerta falhou)"
+        return "Duplicate lead"
+    if status == "Urgent":
+        if send_alert(lead, status):
+            return status + " (alert sent)"
+        return status + " (alert failed)"
     return status
 
 
-leads_demo = [
-    {"Nome": "Maria", "Telefone": "(555) 123-4567", "Problema": "Meu ar parou de gelar"},
-    {"Nome": "Ana", "Telefone": "(555) 000-1111", "Problema": "Quero orçamento de instalação"},
-    {"Nome": "Carlos", "Telefone": "12345", "Problema": "Vazamento"},
-    {"Nome": "Maria", "Telefone": "(555) 123-4567", "Problema": "Meu ar parou de gelar"},
-    {"Nome": "Paulo"},
+demo_leads = [
+    {"Name": "Mike", "Phone": "(555) 123-4567", "Issue": "My AC stopped cooling and it is 100 degrees"},
+    {"Name": "Anna", "Phone": "(555) 000-1111", "Issue": "I want a quote to install a new system"},
+    {"Name": "Carlos", "Phone": "12345", "Issue": "Water on the floor"},
+    {"Name": "Mike", "Phone": "(555) 123-4567", "Issue": "My AC stopped cooling and it is 100 degrees"},
+    {"Name": "Paul"},
 ]
 
-print("=== DEMONSTRAÇÃO: Lead Recovery HVAC ===")
-for lead in leads_demo:
-    print(lead.get("Nome", "?"), "->", processar_lead(lead))
+print("=== DEMO: HVAC Lead Recovery ===")
+for lead in demo_leads:
+    print(lead.get("Name", "?"), "->", process_lead(lead))
 
-cursor.execute("SELECT status, COUNT(*) FROM leads GROUP BY status")
-print("Relatório:", dict(cursor.fetchall()))
+cur.execute("SELECT status, COUNT(*) FROM leads GROUP BY status")
+print("Report:", dict(cur.fetchall()))
